@@ -18,104 +18,57 @@ class DataProcessor:
     def __init__(self, df_produksi: pd.DataFrame):
         self.df = df_produksi.copy()
 
-        # Normalisasi nama kolom
+        # Normalisasi kolom
         if "Commudity" in self.df.columns and "Commodity" not in self.df.columns:
             self.df.rename(columns={"Commudity": "Commodity"}, inplace=True)
 
-        # Pastikan numeric
-        self.df["Rit"] = pd.to_numeric(self.df["Rit"], errors="coerce").fillna(0)
+        # Pastikan tipe data
+        self.df["Date"] = pd.to_datetime(self.df["Date"], errors="coerce")
         self.df["Tonnase"] = pd.to_numeric(self.df["Tonnase"], errors="coerce").fillna(0)
+
+        # Drop baris tanpa Date (tidak bisa dianalisis)
+        self.df = self.df.dropna(subset=["Date"])
 
     # -----------------------------
     def aggregate_by_date(self):
-        if self.df.empty:
-            return pd.DataFrame(columns=["Date", "Total_Rit", "Total_Tonnase"])
-
         return (
             self.df.groupby("Date", as_index=False)
-            .agg(
-                Total_Rit=("Rit", "sum"),
-                Total_Tonnase=("Tonnase", "sum"),
-            )
+            .agg(Total_Tonnase=("Tonnase", "sum"))
             .sort_values("Date")
         )
 
     # -----------------------------
     def aggregate_by_shift(self):
-        if self.df.empty:
-            return pd.DataFrame(columns=["Shift", "Total_Rit", "Total_Tonnase"])
-
         return (
             self.df.groupby("Shift", as_index=False)
-            .agg(
-                Total_Rit=("Rit", "sum"),
-                Total_Tonnase=("Tonnase", "sum"),
-            )
-            .sort_values("Total_Tonnase", ascending=False)
-        )
-
-    # -----------------------------
-    def aggregate_by_commodity(self):
-        if self.df.empty:
-            return pd.DataFrame(columns=["Commodity", "Total_Tonnase"])
-
-        return (
-            self.df.groupby("Commodity", as_index=False)
             .agg(Total_Tonnase=("Tonnase", "sum"))
             .sort_values("Total_Tonnase", ascending=False)
         )
 
     # -----------------------------
-    def calculate_productivity_by_excavator(self):
-        if self.df.empty:
-            return pd.DataFrame()
-
+    def aggregate_by_excavator(self, top_n=10):
         df = (
             self.df.groupby("Excavator", as_index=False)
-            .agg(
-                Total_Tonnase=("Tonnase", "sum"),
-                Total_Rit=("Rit", "sum"),
-                Jam_Kerja=("Time", "count"),
-            )
+            .agg(Total_Tonnase=("Tonnase", "sum"))
+            .sort_values("Total_Tonnase", ascending=False)
         )
-
-        df["Avg_Ton_per_Rit"] = np.where(
-            df["Total_Rit"] > 0, df["Total_Tonnase"] / df["Total_Rit"], 0
-        ).round(2)
-
-        df["Produktivitas_Ton_per_Jam"] = np.where(
-            df["Jam_Kerja"] > 0, df["Total_Tonnase"] / df["Jam_Kerja"], 0
-        ).round(2)
-
-        return df.sort_values("Total_Tonnase", ascending=False)
+        return df.head(top_n)
 
     # -----------------------------
     def get_summary_kpi(self) -> Dict:
-        if self.df.empty:
-            return {
-                "total_tonnase": 0,
-                "total_rit": 0,
-                "avg_tonnase_per_rit": 0,
-                "jumlah_excavator": 0,
-                "jumlah_dump_truck": 0,
-                "periode_data": {"jumlah_hari": 0},
-            }
-
         total_tonnase = self.df["Tonnase"].sum()
-        total_rit = self.df["Rit"].sum()
+        jumlah_hari = self.df["Date"].nunique()
+        jumlah_excavator = self.df["Excavator"].nunique()
 
-        start = self.df["Date"].min()
-        end = self.df["Date"].max()
-        jumlah_hari = (end - start).days + 1
+        avg_per_hari = total_tonnase / jumlah_hari if jumlah_hari else 0
 
         return {
-            "total_tonnase": total_tonnase,
-            "total_rit": total_rit,
-            "avg_tonnase_per_rit": round(total_tonnase / total_rit, 2) if total_rit else 0,
-            "jumlah_excavator": self.df["Excavator"].nunique(),
-            "jumlah_dump_truck": self.df["Dump Truck"].nunique(),
-            "periode_data": {"jumlah_hari": jumlah_hari},
+            "total_tonnase": round(total_tonnase, 2),
+            "avg_tonnase_per_hari": round(avg_per_hari, 2),
+            "jumlah_hari_produksi": jumlah_hari,
+            "jumlah_excavator": jumlah_excavator,
         }
+
 
 
 # =====================================================

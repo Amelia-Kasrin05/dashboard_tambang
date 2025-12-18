@@ -1,77 +1,105 @@
 import streamlit as st
 import pandas as pd
 
-def setup_sidebar_filters(df: pd.DataFrame) -> dict:
-    st.sidebar.markdown("### 🔎 Filter Data")
+def setup_sidebar_filters(df):
+    st.sidebar.markdown("## 🎯 Filter Data")
 
+    # =========================
+    # DATE FILTER
+    # =========================
     min_date = df["Date"].min()
     max_date = df["Date"].max()
 
-    periode = st.sidebar.selectbox(
+    start_date, end_date = st.sidebar.date_input(
         "Periode",
-        ["Hari Ini", "7 Hari Terakhir", "30 Hari Terakhir", "Bulan Ini", "Semua Data", "Custom"]
+        [min_date, max_date],
+        min_value=min_date,
+        max_value=max_date
     )
 
-    if periode == "Hari Ini":
-        start_date = end_date = max_date
-    elif periode == "7 Hari Terakhir":
-        start_date = max_date - pd.Timedelta(days=6)
-        end_date = max_date
-    elif periode == "30 Hari Terakhir":
-        start_date = max_date - pd.Timedelta(days=29)
-        end_date = max_date
-    elif periode == "Bulan Ini":
-        start_date = max_date.replace(day=1)
-        end_date = max_date
-    elif periode == "Custom":
-        start_date, end_date = st.sidebar.date_input(
-            "Pilih Tanggal",
-            value=(min_date, max_date),
-            min_value=min_date,
-            max_value=max_date
-        )
-    else:
-        start_date, end_date = min_date, max_date
-
-    shift = st.sidebar.multiselect(
+    # =========================
+    # SHIFT FILTER
+    # =========================
+    shift_options = sorted(df["Shift"].dropna().unique())
+    selected_shift = st.sidebar.multiselect(
         "Shift",
-        options=sorted(df["Shift"].dropna().unique()),
-        default=sorted(df["Shift"].dropna().unique())
+        shift_options,
+        default=shift_options
     )
 
-    commodity_col = "Commodity" if "Commodity" in df.columns else "Commudity"
-    commodity = st.sidebar.multiselect(
+    # ===== FILTER BLOK =====
+    blok_list = sorted(df["BLOK"].dropna().unique()) if "BLOK" in df.columns else []
+
+    selected_blok = st.sidebar.multiselect(
+    "BLOK",
+    options=blok_list,
+    default=blok_list
+   )
+def apply_filters(df, filters):
+    df_filt = df.copy()
+
+    # Date filter
+    df_filt = df_filt[
+        (df_filt["Date"] >= filters["start_date"]) &
+        (df_filt["Date"] <= filters["end_date"])
+    ]
+
+    # Shift filter
+    if filters["shift"]:
+        df_filt = df_filt[df_filt["Shift"].isin(filters["shift"])]
+
+    # BLOK filter (INI YANG SEBELUMNYA BELUM ADA)
+    if "BLOK" in df_filt.columns and filters["blok"]:
+        df_filt = df_filt[df_filt["BLOK"].isin(filters["blok"])]
+
+    # Front filter
+    if filters["front"]:
+        df_filt = df_filt[df_filt["Front"].isin(filters["front"])]
+
+    # Commodity filter
+    if filters["commodity"]:
+        df_filt = df_filt[df_filt["Commodity"].isin(filters["commodity"])]
+
+    # Excavator filter
+    if filters["excavator"]:
+        df_filt = df_filt[df_filt["Excavator"].isin(filters["excavator"])]
+
+    # =========================
+    # FRONT FILTER
+    # =========================
+    front_options = sorted(df["Front"].dropna().unique())
+    selected_front = st.sidebar.multiselect(
+        "Front",
+        front_options,
+        default=front_options
+    )
+
+    # =========================
+    # COMMODITY FILTER
+    # =========================
+    commodity_options = sorted(df["Commodity"].dropna().unique())
+    selected_commodity = st.sidebar.multiselect(
         "Commodity",
-        options=sorted(df[commodity_col].dropna().unique()),
-        default=sorted(df[commodity_col].dropna().unique())
+        commodity_options,
+        default=commodity_options
+    )
+
+    # =========================
+    # EXCAVATOR FILTER
+    # =========================
+    excavator_options = sorted(df["Excavator"].dropna().unique())
+    selected_excavator = st.sidebar.multiselect(
+        "Excavator",
+        excavator_options,
+        default=excavator_options
     )
 
     return {
         "start_date": pd.to_datetime(start_date),
         "end_date": pd.to_datetime(end_date),
-        "shift": shift,
-        "commodity": commodity,
-        "commodity_col": commodity_col
+        "shift": selected_shift,
+        "blok": selected_blok,
+        "front": selected_front,
+        "commodity": selected_commodity,
+        "excavator": selected_excavator,
     }
-
-def apply_filters(df: pd.DataFrame, f: dict) -> pd.DataFrame:
-    return df[
-        (df["Date"] >= f["start_date"]) &
-        (df["Date"] <= f["end_date"]) &
-        (df["Shift"].isin(f["shift"])) &
-        (df[f["commodity_col"]].isin(f["commodity"]))
-    ].copy()
-
-def apply_gangguan_filters(df: pd.DataFrame, f: dict) -> pd.DataFrame:
-    if "Tanggal" not in df.columns:
-        return df
-    return df[
-        (df["Tanggal"] >= f["start_date"]) &
-        (df["Tanggal"] <= f["end_date"])
-    ].copy()
-
-def show_filter_summary(df_all, df_filtered, f):
-    st.caption(
-        f"Menampilkan **{len(df_filtered)}** dari **{len(df_all)}** data "
-        f"({f['start_date'].date()} s/d {f['end_date'].date()})"
-    )

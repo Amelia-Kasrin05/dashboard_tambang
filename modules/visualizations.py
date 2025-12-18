@@ -6,16 +6,15 @@ from plotly.subplots import make_subplots
 # =====================================================
 # KPI CARDS
 # =====================================================
-def create_kpi_cards(kpi: dict):
-    c1, c2, c3, c4 = st.columns(4)
+import streamlit as st
 
-    c1.metric("Total Tonnase", f"{kpi.get('total_tonnase', 0):,.0f} ton")
-    c2.metric("Total Rit", f"{kpi.get('total_rit', 0):,.0f}")
-    c3.metric("Avg Ton/Rit", f"{kpi.get('avg_tonnase_per_rit', 0):.2f}")
-    c4.metric(
-        "Alat Aktif",
-        f"{kpi.get('jumlah_excavator', 0)} | {kpi.get('jumlah_dump_truck', 0)}"
+def create_kpi_cards(kpi):
+    st.metric(
+        "Total Tonnase",
+        f"{kpi.get('total_tonnase', 0):,.0f} ton"
     )
+
+
 
 def display_pareto_insight(df_kendala):
     """
@@ -83,11 +82,18 @@ def create_production_trend_chart(df, title="Trend Produksi Harian"):
     )
 
     fig.update_layout(
-        xaxis_title="Tanggal",
-        yaxis_title="Total Tonnase (ton)",
-        template="plotly_white",
-        height=420
+    xaxis_title="Tanggal",
+    yaxis_title="Total Tonnase (ton)",
+    template="plotly_white",
+    height=420
+   )
+
+    # INI YANG BENAR
+    fig.update_yaxes(
+    tickformat=","
     )
+
+
 
     return fig
 
@@ -135,6 +141,7 @@ def create_shift_comparison_chart(df):
     )
 
     fig.update_layout(template="plotly_white")
+    fig.update_yaxes(tickformat=",")
     return fig
 
 
